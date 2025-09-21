@@ -1,0 +1,78 @@
+#FLIPPING IT ACROSS X AXIS for FIRST GRAPH (X axis graph)
+
+# === Load data ===
+x = 5
+
+cam_rot = data[x]["camera_rotation"][:, [0, 1, 2]]  # X, Y, Z
+quat = data[x]["quat"]  # shape (N, 4)
+
+# === Convert quaternion to euler angles ===
+euler_deg = quaternions_to_euler(quat, degrees=True)
+
+# === Unwrap Euler angles to remove discontinuities ===
+euler_rad = np.radians(euler_deg)
+euler_rad_unwrapped = np.unwrap(euler_rad, axis=0)
+euler_deg_unwrapped = np.degrees(euler_rad_unwrapped)
+
+# === Select X, Z, Y (swapping Y and Z)
+euler_xyz = euler_deg_unwrapped[:, [0, 2, 1]]  # X, Z, Y
+
+# === Align lengths
+min_len = min(len(cam_rot), len(euler_xyz))
+cam_rot = cam_rot[:min_len]
+euler_xyz = euler_xyz[:min_len]
+
+# === Mean-center for visual alignment
+cam_rot_centered = cam_rot - np.mean(cam_rot, axis=0)
+euler_xyz_centered = euler_xyz - np.mean(euler_xyz, axis=0)
+
+# === Apply requested visual modifications to Camera series
+cam_rot_centered[:, 1] *= 0.5   # scale down Camera Y
+cam_rot_centered[:, 2] *= -1    # flip Camera Z upside down
+
+# === FLIP Quat→Euler (reflect across 0 deg)
+# Plots use: X <- euler Y (idx 2), Y <- euler Z (idx 1), Z <- euler X (idx 0)
+euler_for_x = -euler_xyz_centered[:, 2]  # flipped
+euler_for_y = -euler_xyz_centered[:, 1]  # flipped
+euler_for_z = -euler_xyz_centered[:, 0]  # flipped
+
+# === Correlations that match what will be plotted (with flipping)
+from scipy.stats import pearsonr
+corr_x_plot, _ = pearsonr(cam_rot[:, 0], -euler_xyz[:, 2])  # Camera X vs flipped Quat→Euler Y
+corr_y_plot, _ = pearsonr(cam_rot[:, 1], -euler_xyz[:, 1])  # Camera Y vs flipped Quat→Euler Z
+corr_z_plot, _ = pearsonr(cam_rot[:, 2], -euler_xyz[:, 0])  # Camera Z vs flipped Quat→Euler X
+
+# === Time axis
+time = np.arange(min_len) / fs
+
+# === Plot
+print(f"trial: {x}")
+plt.figure(figsize=(12, 9))
+
+# X (Camera X vs flipped Quat→Euler Y)
+plt.subplot(3, 1, 1)
+plt.plot(time, cam_rot_centered[:, 0], label='Camera X')
+plt.plot(time, euler_for_x, label='Quat→Euler Y (flipped)', linestyle='dashed')
+plt.title(f'X Axis Rotation (Mean-Centered, Corr: {corr_x_plot:.3f})')
+plt.ylabel('Centered Rotation')
+plt.legend()
+
+# Y (Camera Y vs flipped Quat→Euler Z)
+plt.subplot(3, 1, 2)
+plt.plot(time, cam_rot_centered[:, 1], label='Camera Y (scaled x0.5)')
+plt.plot(time, euler_for_y, label='Quat→Euler Z (flipped, used for Y)', linestyle='dashed')
+plt.title(f'Y Axis Rotation (Mean-Centered, Corr: {corr_y_plot:.3f})')
+plt.ylabel('Centered Rotation')
+plt.legend()
+
+# Z (Camera Z vs flipped Quat→Euler X)
+plt.subplot(3, 1, 3)
+plt.plot(time, cam_rot_centered[:, 2], label='Camera Z (flipped)')
+plt.plot(time, euler_for_z, label='Quat→Euler X (flipped, used for Z)', linestyle='dashed')
+plt.title(f'Z Axis Rotation (Mean-Centered, Corr: {corr_z_plot:.3f})')
+plt.xlabel('Time (s)')
+plt.ylabel('Centered Rotation')
+plt.legend()
+
+plt.tight_layout()
+plt.show()
