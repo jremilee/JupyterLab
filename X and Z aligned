@@ -1,4 +1,49 @@
-#FLIPPING IT ACROSS X AXIS for FIRST GRAPH (X axis graph)
+#----------------imports--------------------------
+import numpy as np
+import pandas as pd
+import os
+from datetime import datetime, timedelta
+import naplib as nl
+import mne
+
+import matplotlib.pyplot as plt
+import matplotlib.patches as patches
+
+import seaborn as sns
+import plotly.express as px
+
+from scipy import stats
+from scipy import ndimage
+from scipy import signal as sig
+from scipy.stats import pearsonr
+from scipy.spatial.transform import Rotation as R
+from tqdm.notebook import trange, tqdm
+
+
+#--------------------constant + data loading-----------------------
+fs = 100
+sub = 12
+
+data = nl.io.load("data_new.p")
+
+
+#--------quaterions (w, x, y, z) to euler (roll, pitch, yaw)----------
+def quaternions_to_euler(quaternions, degrees=True):
+    
+    # Reorder to (w, x, y, z) for scipy's Rotation class
+    quats = np.array(quaternions)
+    if quats.shape[1] != 4:
+        raise ValueError("Input must be of shape (N, 4) representing (w, x, y, z)")
+    quats_xyzw = quats[:, [1, 2, 3, 0]]
+    quats_xyzw /= np.linalg.norm(quats_xyzw, axis=1, keepdims=True)
+
+    # Convert to Euler angles (default 'xyz' order)
+    r = R.from_quat(quats_xyzw)
+    euler_angles = r.as_euler('xyz', degrees=degrees)
+    return euler_angles
+
+
+#------------FLIPPING IT ACROSS X AXIS for FIRST GRAPH (X axis graph)--------------
 
 # === Load data ===
 x = 5
